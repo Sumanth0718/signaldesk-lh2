@@ -20,4 +20,4 @@ class Tests(unittest.TestCase):
     @patch('agent.requests.post')
     def test_bad_citation(self,m):
         m.return_value.json.return_value={'message':{'content':'{"evidence":[45]}'}}
-        with self.assertRaises(ValueError): judge('abc.org',[dict(kind='Product')])
+        with self.assertRaises(ValueError): judge('abc.org',[dict(kind='Product',id=1,text='sample')])
