@@ -20,7 +20,7 @@ The hypothetical customer is a B2B team with a recurring process and a credible 
 | Review | Missing, weak or conflicting signals. A deferred inference is explicitly labelled and has 0% confidence. |
 | Pass | Observed offering is outside the target workflow. Lack of access alone never justifies rejection. |
 
-Confidence is a bounded model estimate, not a calibrated probability. Product evidence starts with a 45% ceiling. Verified pricing and integration pages each raise it by 20 points. Without product evidence the agent defers. A very short product-only page receives a conservative 20% review. MX confirms infrastructure only. It cannot qualify a company. Product pages share a publisher and may repeat the same marketing claim.
+Confidence is a bounded model estimate, not a calibrated probability. Product evidence starts with a 45% ceiling. Verified pricing and integration pages each raise it by 20 points. Without product evidence the agent defers. Product-only pages are capped at 35% for review (20% for very short pages). Explicit placeholder or parked domains are screened out. A postprocessor anchors common workflow topics to literal terms, shortens pilot suggestions and supplies topic-specific questions where needed. The model and policy jointly produce the final record. MX confirms infrastructure only. It cannot qualify a company. Product pages share a publisher and may repeat the same marketing claim.
 
 ## Data path
 

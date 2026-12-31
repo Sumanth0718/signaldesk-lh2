@@ -43,3 +43,8 @@ class PipelineTests(unittest.TestCase):
         m.return_value.json.return_value={'message':{'content':json.dumps(answer)}}
         v=judge('example.com',[dict(id=1,kind='Product',text='Example domain')])
         self.assertEqual((v['fit'],v['confidence']),('Review',20))
+
+    def test_multilingual_placeholder(self):
+        from agent import ground
+        v=dict(model='test',signals=[dict(id=1,kind='Product',text='This domain is for use in documentation examples. '+'例'*600)])
+        self.assertEqual(ground(v)['fit'],'Pass')

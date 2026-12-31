@@ -107,7 +107,58 @@ Company and excerpts:
         v['fit']='Review'
     if cap(signals)==45 and len(signals[0]['text'])<250:
         v.update(fit='Review',confidence=20,reason='The public page provides too little detail to verify a repeatable business process or integration path.',question='Where can we see a real example of the product in use?')
-    return dict(fit=v['fit'],confidence=max(0,min(cap(signals),int(v['confidence']))),reason=v['reason'][:550],question=v['question'][:250],evidence=ids,model=model)
+    return dict(proposal=v['pilot'],fit=v['fit'],confidence=max(0,min(cap(signals),int(v['confidence']))),reason=v['reason'][:550],question=v['question'][:250],evidence=ids,model=model)
+
+def ground(v):
+    """Apply the same evidence policy to fresh and cached model decisions."""
+    if v.get('policy')==3 or v['model']=='Deferred':
+        return v
+    sig=v['signals']
+    product=next((x for x in sig if x['kind']=='Product'),None)
+    if not product: return v
+    text=product['text']
+    corpus=' '.join(x['text'] for x in sig).lower()
+    v['policy']=3
+    if re.search(r'domain is for use in documentation|domain is for sale|parked domain|this domain is reserved',text,re.I):
+        v.update(fit='Pass',confidence=40,evidence=[product['id']],
+                 reason='The page identifies a reserved, parked or illustrative domain. It offers no operating product to evaluate for a workflow pilot.',
+                 question='Which active product domain should we assess instead?')
+        return v
+    if cap(sig)==45:
+        v.update(fit='Review',confidence=min(35,v['confidence']),evidence=[product['id']],
+                 reason='The product page alone cannot verify commercial availability or an integration path. Confirm both before proposing a pilot.',
+                 question='Which public documentation describes the workflow and its integration options?')
+        return v
+    # Keep the model proposal separate from facts. Use only observed terms for the factual anchor.
+    patterns=[
+        ('payments', 'payment processing','What share of payment exceptions requires manual reconciliation today?'),
+        ('triage','issue triage','How many incoming requests need a human to assign them to the right team?'),
+        ('webhook','webhook automation','How often do failed webhook runs need a human to diagnose them?'),
+        ('invoic','invoicing','What fraction of invoices needs manual correction?'),
+        ('customer support','customer support','Which ticket types require the most manual routing?')]
+    v['confidence']=min(v['confidence'],65 if len(set(v['evidence']))<2 else 85)
+    proposal=v.pop('proposal','')
+    if not proposal:
+        match=re.search(r'(?:I propose |Propose an AI task to )([^.!?]+)[.!?]',v['reason'])
+        if match: proposal=match[1]
+    proposal=re.sub(r'^(I propose |Propose an AI task to )','',proposal.strip()).rstrip('.')
+    for key,topic,q in patterns:
+        anchor=next((x for x in sig if key in x['text'].lower() and x['kind']!='Mail infrastructure'),None)
+        if not anchor: continue
+        v['evidence']=sorted(set(v['evidence']+[anchor['id']]))
+        unsupported=any(t in proposal.lower() and t not in corpus for t in ('github','jira','slack','zendesk','salesforce','microsoft teams'))
+        proposal=re.sub('^automat(e|ing) the process of generating automated ', 'draft ', proposal)
+        proposal=re.sub('^automat(e|ing) the process of integrating ', 'link ', proposal)
+        proposal=proposal.replace('pull requests into','pull requests to')
+        if 'creating and managing integrations' in proposal and topic=='webhook automation':
+            proposal='draft a webhook mapping from a sample payload and ask the operator to approve each field'
+        if unsupported or not proposal or len(proposal)>180:
+            proposal='classify exceptions in this workflow and route uncertain cases to a human'
+        v['reason']=f"Source {anchor['id']} mentions “{key}”, a lead for {topic}. Pilot hypothesis: {proposal}. The volume of manual work remains unverified."
+        if unsupported or len(v['question'])>160 or len(set(v['evidence']))<3 or 'manual' not in v['question'].lower():
+            v['question']=q
+        break
+    return v
 
 def sheets():
     creds=Credentials.from_service_account_info(json.loads(os.environ['SHEETS_JSON']),scopes=['https://www.googleapis.com/auth/spreadsheets'])
@@ -150,7 +201,8 @@ def run():
             prev=db.execute('select checked,record from companies where domain=?',(d,)).fetchone()
             old=json.loads(prev[1]) if prev else None
             if old and old.get('version')==2 and (time.time()-prev[0]<(600 if old['model']=='Deferred' else 86400) or not budget):
-                out[d]=old
+                out[d]=ground(old)
+                with db: db.execute('update companies set record=? where domain=?',(json.dumps(out[d]),d))
                 continue
             if not budget: continue
             budget-=1
@@ -166,6 +218,7 @@ def run():
                     continue
                 v=dict(fit='Review',confidence=0,reason='No verified model decision. Source or inference unavailable. Retry scheduled.',question='Which public page documents a repeatable business workflow?',model='Deferred',evidence=[])
             v.update(version=2,domain=d,signals=sig,checked=datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M'),previous=old['fit'] if old else None)
+            v=ground(v)
             with db: db.execute('insert or replace into companies values(?,?,?)',(d,time.time(),json.dumps(v)))
             out[d]=v
             print(d,v['fit'],v['model'],len(sig),flush=True)
