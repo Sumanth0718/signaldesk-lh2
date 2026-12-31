@@ -1,0 +1,47 @@
+name: Research
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  issues:
+    types: [opened]
+concurrency:
+  group: research
+  cancel-in-progress: false
+permissions:
+  contents: write
+  models: read
+  pages: write
+  id-token: write
+jobs:
+  sweep:
+    if: github.event_name != 'issues' || github.event.issue.title == 'Refresh SignalDesk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          ref: database
+          path: state
+      - run: docker build -t signaldesk .
+      - name: Run bounded sweep
+        env:
+          SHEETS_JSON: ${{ secrets.SHEETS_JSON }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          MODEL_TOKEN: ${{ github.token }}
+        run: |
+          docker run --rm --shm-size=1g -e SHEETS_JSON -e SHEET_ID -e MODEL_TOKEN -v "$PWD/state:/app/state" -v "$PWD/web:/app/web" signaldesk
+      - name: Persist SQLite checkpoint
+        working-directory: state
+        run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add companies.db
+          git diff --cached --quiet || (git commit -m "Update company decisions" && git push origin HEAD:database)
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - uses: actions/deploy-pages@v4
