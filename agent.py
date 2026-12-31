@@ -77,6 +77,12 @@ Pursue needs an identifiable business workflow and a credible integration or com
     model='openai/gpt-4o-mini' if token else 'llama3.2'
     url='https://models.github.ai/inference/chat/completions' if token else 'http://127.0.0.1:11434/v1/chat/completions'
     data=dict(model=model,temperature=0,response_format={'type':'json_object'},messages=[{'role':'user','content':prompt+d+' '+json.dumps(signals)}])
+    if not token:
+        schema={"fit":{"type":"string","enum":["Pursue","Review","Pass"]},
+                "confidence":{"type":"integer"},"reason":{"type":"string"},
+                "question":{"type":"string"},"evidence":{"type":"array","items":{"type":"integer"}}}
+        data["response_format"]={"type":"json_schema","json_schema":{"name":"decision","schema":{
+            "type":"object","properties":schema,"required":list(schema),"additionalProperties":False}}}
     res=requests.post(url,json=data,headers={'Authorization':'Bearer '+(token or 'local')},timeout=90)
     res.raise_for_status()
     v=json.loads(res.json()['choices'][0]['message']['content'])

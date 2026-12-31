@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SignalDesk · Pilot decisions</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5f0;color:#173833;font:16px/1.52 system-ui}header{background:#123832;color:white}nav,main{max-width:1180px;margin:auto;padding:22px 4%}nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav strong{font-size:22px;letter-spacing:-1px}nav strong:before{content:'◩';color:#c9fc79;margin-right:9px}a{color:inherit;text-underline-offset:4px}nav a{font-size:14px;margin-left:16px}h1,h2,h3,p{margin:0 0 12px}h1{font:normal clamp(37px,5vw,64px)/1.1 Georgia;letter-spacing:-2px;margin-top:18px}h2{font-size:28px;letter-spacing:-1px}h3,small,label{font: bold 12px/1.6 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1px}p{color:#46635e}.grid{display:grid;grid-template-columns:30% 1fr;gap:24px;margin:26px 0}button,input,select{font:inherit;color:inherit;background:white;padding:12px;border:1px solid #d4dbd6;border-radius:9px}button,select{cursor:pointer}button:hover,a:hover{opacity:.78}aside button,input{width:100%;text-align:left;margin-bottom:9px}aside button{padding:17px}aside button[aria-pressed=true]{background:#173e37;color:white}aside small{display:block;margin-top:7px}article{background:white;border:1px solid #dce1da;border-radius:15px;padding:clamp(18px,3vw,34px);min-width:0}b.tag{background:#efedcf;color:#635921;border-radius:25px;padding:5px 13px;font-size:14px}.Pursue b.tag{background:#dcf9ba;color:#245117}.Pass b.tag{background:#f7ded8;color:#7e362a}section{background:#eaf2ed;border-radius:10px;padding:20px;margin:20px 0}section p{margin:0;color:#1a4439;font:21px/1.4 Georgia}details{border-top:1px solid #dce1da;padding:14px 0;font-size:15px;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:600}details p{margin:10px 0}.meta,footer{font-size:13px;color:#57736b}#stress{background:#f6f6f0;padding:17px;border-radius:10px;margin:14px 0}#stress p{font-size:14px;margin:10px 0 0}select{max-width:100%;font-size:14px;padding:8px}.cta{background:#c9fc79;color:#153a33;padding:9px 14px;border-radius:7px;text-decoration:none;font-weight:600}footer{padding-bottom:30px}progress{accent-color:#296752;width:90px;height:9px} @media(max-width:720px){.grid{grid-template-columns:1fr;gap:8px}nav a{margin:0 10px 0 0}aside button{padding:10px}aside small{display:inline;margin-left:12px}}
+</style>
+<header><nav><strong>SignalDesk</strong><div><a href="https://github.com/Sumanth0718/signaldesk-lh2">Code</a><a href="https://github.com/Sumanth0718/signaldesk-lh2/actions/workflows/run.yml">Runs</a><a class="cta" href="https://docs.google.com/spreadsheets/d/1BYdYqSNj8F59PyfKJkIPPNPqpcRgK5kRrIPTkY88xcU/edit">Open Sheet ↗</a></div></nav></header>
+<main><h1>Who merits a pilot?</h1><p>Look for a repeatable business workflow and a practical way to integrate AI.</p>
+<div class="meta">Add a public company and domain in columns A and B. Results are public. Scheduled every 15 minutes, subject to runner delays. <a href="https://github.com/Sumanth0718/signaldesk-lh2/issues/new?title=Refresh%20SignalDesk&body=Please%20run%20the%20company%20queue.">Request a run via GitHub ↗</a></div>
+<div class="grid"><aside><input type="search" placeholder="Search domains" aria-label="Search domains"><div id="list"></div></aside><article aria-live="polite">Loading research…</article></div>
+<footer>SignalDesk &nbsp; / &nbsp; Sumanth L · Founder’s Office automation project &nbsp; · &nbsp; <a href="data.json">Download decisions</a></footer></main>
+<script>
+const $=q=>document.querySelector(q), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let data=[],active=location.hash.slice(1);
+function render(){
+ const rows=data.filter(v=>v.domain.includes($('input').value.toLowerCase()));
+ const v=rows.find(x=>x.domain===active)||rows[0];
+ $('#list').innerHTML=rows.map((x,i)=>`<button aria-pressed="${v===x}"><strong>${esc(x.domain)}</strong><small>${esc(x.fit)} · ${x.confidence}%</small></button>`).join('');
+ document.querySelectorAll('aside button').forEach((b,i)=>b.onclick=()=>{active=rows[i].domain;location.hash=active;render()});
+ if(!v){$('article').textContent='No matching company.';return}
+ $('article').innerHTML=`<div class="line ${esc(v.fit)}"><h2>${esc(v.domain)}</h2><b class="tag">${esc(v.fit)}</b></div>
+ <div class="line"><span><progress value="${v.confidence}" max="100"></progress> ${v.confidence}% confidence</span><span class="meta">${esc(v.checked)} UTC · ${esc(v.model)}</span></div>
+ <br><h3>Decision rationale ${v.previous&&v.previous!==v.fit?' · Previously '+esc(v.previous):''}</h3><p>${esc(v.reason)}</p>
+ <section><h3>Ask next</h3><p>${esc(v.question)}</p></section>
+ <h3>Evidence · ${v.signals.length} signals</h3>${v.signals.map(s=>`<details><summary>${s.id}. ${esc(s.kind)} ${v.evidence.includes(s.id)?' · cited':''}</summary><p>${esc(s.text)}</p><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Check source ↗</a></details>`).join('')}
+ <div id="stress"><div class="line"><label for="omit">Evidence stress test</label><select id="omit"><option value="">All signals</option>${v.signals.map(s=>`<option value="${s.id}">Remove ${esc(s.kind)}</option>`).join('')}</select></div><p id="result"></p></div>`;
+ $('#omit').onchange=()=>{let k=v.signals.filter(s=>s.id!==Number($('#omit').value)).map(s=>s.kind),c=k.includes('Product')?45+20*k.filter(x=>['Integration','Pricing'].includes(x)).length:20;
+ $('#result').textContent='Confidence ceiling: '+c+'%. '+(c<65?'Pursue is blocked.':'Pursue is eligible.')+' Policy simulation only. The saved model decision stays unchanged.'};$('#omit').onchange()
+}
+$('input').oninput=render;
+async function load(){try{const r=await fetch('data.json',{cache:'no-store'});if(!r.ok)throw Error();const next=await r.json();if(JSON.stringify(next)!==JSON.stringify(data)||!data.length){data=next;render()}}catch{if(!data.length)$('article').textContent='Research is unavailable. Check Runs for the latest status.'}}
+load();setInterval(load,60000)
+</script></html>
