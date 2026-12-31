@@ -19,5 +19,5 @@ class Tests(unittest.TestCase):
         self.assertEqual(calls[0]['valueInputOption'],'RAW')
     @patch('agent.requests.post')
     def test_bad_citation(self,m):
-        m.return_value.json.return_value={'choices':[{'message':{'content':'{"evidence":[45]}'}}]}
+        m.return_value.json.return_value={'message':{'content':'{"evidence":[45]}'}}
         with self.assertRaises(ValueError): judge('abc.org',[dict(kind='Product')])

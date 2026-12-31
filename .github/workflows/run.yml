@@ -10,7 +10,6 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write
-  models: read
   pages: write
   id-token: write
 jobs:
@@ -26,14 +25,17 @@ jobs:
         with:
           ref: database
           path: state
-      - run: docker build -t signaldesk .
+      - name: Start isolated free inference service
+        run: |
+          docker run -d --name model ollama/ollama:latest
+          docker build -t signaldesk .
+          docker exec model ollama pull qwen2.5:3b 2> /tmp/model-progress || (tail -c 500 /tmp/model-progress && exit 1)
       - name: Run bounded sweep
         env:
           SHEETS_JSON: ${{ secrets.SHEETS_JSON }}
           SHEET_ID: ${{ secrets.SHEET_ID }}
-          MODEL_TOKEN: ${{ github.token }}
         run: |
-          docker run --rm --shm-size=1g -e SHEETS_JSON -e SHEET_ID -e MODEL_TOKEN -v "$PWD/state:/app/state" -v "$PWD/web:/app/web" signaldesk
+          docker run --rm --shm-size=1g -e SHEETS_JSON -e SHEET_ID --network container:model -e OLLAMA_MODEL=qwen2.5:3b -v "$PWD/state:/app/state" -v "$PWD/web:/app/web" signaldesk
       - name: Persist SQLite checkpoint
         working-directory: state
         run: |
