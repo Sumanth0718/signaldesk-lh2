@@ -21,3 +21,25 @@ class Tests(unittest.TestCase):
     def test_bad_citation(self,m):
         m.return_value.json.return_value={'message':{'content':'{"evidence":[45]}'}}
         with self.assertRaises(ValueError): judge('abc.org',[dict(kind='Product',id=1,text='sample')])
+
+class PipelineTests(unittest.TestCase):
+    def test_preflight(self):
+        import tempfile,sqlite3,json,time
+        from preflight import pending
+        with tempfile.TemporaryDirectory() as folder:
+            path=folder+'/companies.db'
+            with sqlite3.connect(path) as db:
+                db.execute('create table companies(domain text primary key,checked real,record text)')
+                db.execute('insert into companies values(?,?,?)',('example.com',time.time(),json.dumps(dict(model='model',version=2,checked='today'))))
+            row=['Example','example.com','Review','20%','why','what','url','today']
+            self.assertFalse(pending([row],path))
+            self.assertTrue(pending([row,['New','new.org']],path))
+            self.assertTrue(pending([row[:2]],path))
+
+    @patch('agent.requests.post')
+    def test_thin_content(self,m):
+        import json
+        answer=dict(fit='Pursue',confidence=100,evidence=[1],observation='a',pilot='b',gap='c',question='?')
+        m.return_value.json.return_value={'message':{'content':json.dumps(answer)}}
+        v=judge('example.com',[dict(id=1,kind='Product',text='Example domain')])
+        self.assertEqual((v['fit'],v['confidence']),('Review',20))
